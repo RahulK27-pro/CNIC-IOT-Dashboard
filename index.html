@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Home Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-main: #2d3748;
+            --text-muted: #718096;
+            --primary: #3b82f6;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --secondary: #e2e8f0;
+            --radius: 24px;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 40px 20px;
+            text-align: center;
+        }
+
+        .header-title {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 5px;
+            letter-spacing: -0.5px;
+        }
+
+        .connection-status {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 40px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #e0e7ff;
+            padding: 8px 16px;
+            border-radius: 20px;
+        }
+
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            gap: 30px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Modern Card Styling */
+        .card {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: var(--radius);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
+            border: 1px solid rgba(0, 0, 0, 0.02);
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            text-align: left;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.08);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .card-icon {
+            width: 45px;
+            height: 45px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: white;
+        }
+
+        .icon-breaker { background: linear-gradient(135deg, #ef4444, #f87171); }
+        .icon-light { background: linear-gradient(135deg, #f59e0b, #fbbf24); }
+        .icon-fan { background: linear-gradient(135deg, #3b82f6, #60a5fa); }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        /* Metrics Display */
+        .metric-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 20px;
+        }
+
+        .metric-box {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .metric-label {
+            font-size: 13px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .metric-value {
+            font-size: 36px;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .metric-unit {
+            font-size: 18px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        /* Status Pills */
+        .status-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-color);
+            padding: 15px;
+            border-radius: 16px;
+            margin-bottom: 25px;
+        }
+
+        .status-pill {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .pill-success { background: #d1fae5; color: #065f46; }
+        .pill-danger { background: #fee2e2; color: #991b1b; }
+        .pill-warning { background: #fef3c7; color: #92400e; }
+        .pill-offline { background: #e2e8f0; color: #475569; }
+        .pill-info { background: #dbeafe; color: #1e40af; }
+
+        hr {
+            border: 0;
+            height: 1px;
+            background: #e2e8f0;
+            margin: 20px 0;
+        }
+
+        /* Modern Buttons */
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px 16px;
+            border-radius: 12px;
+            border: none;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn:active { transform: scale(0.97); }
+        .btn:hover { opacity: 0.9; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-warning { background: var(--warning); color: white; }
+        .btn-outline { background: transparent; border: 2px solid var(--secondary); color: var(--text-main); }
+
+        .btn-full { width: 100%; margin-top: 10px; }
+
+        /* Inputs & Sliders */
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        input[type="number"] {
+            flex: 1;
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid #cbd5e1;
+            outline: none;
+            font-family: inherit;
+            font-size: 14px;
+            transition: border 0.2s;
+        }
+
+        input[type="number"]:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        /* Custom Modern Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 5px;
+            outline: none;
+            margin: 15px 0;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(59, 130, 246, 0.4);
+            transition: transform 0.1s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header-title">Smart Home Central</div>
+    <div id="mainStatus" class="connection-status">
+        <i class="fas fa-spinner fa-spin"></i> Connecting to server...
+    </div>
+
+    <div class="dashboard-container">
+        
+        <div class="card">
+            <div class="card-header">
+                <div class="card-icon icon-breaker"><i class="fas fa-bolt"></i></div>
+                <h1 class="card-title">Circuit Breaker</h1>
+            </div>
+
+            <div class="metric-container">
+                <div class="metric-box">
+                    <span class="metric-label">Live Current</span>
+                    <div class="metric-value"><span id="currentValue">0.00</span><span class="metric-unit"> A</span></div>
+                </div>
+                <div class="metric-box" style="text-align: right;">
+                    <span class="metric-label">Threshold</span>
+                    <div class="metric-value" style="font-size: 24px;"><span id="thresholdValue">--</span><span class="metric-unit"> A</span></div>
+                </div>
+            </div>
+
+            <div class="status-container">
+                <span style="font-weight: 600; color: var(--text-muted); font-size: 14px;">Relay Status</span>
+                <div id="statusBox1" class="status-pill pill-offline">
+                    <i id="statusIcon1" class="fas fa-circle-notch fa-spin"></i> <span id="statusText1">Waiting...</span>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-success" onclick="sendCommand('TURN_ON')"><i class="fas fa-power-off"></i> Turn ON</button>
+                <button class="btn btn-outline" onclick="sendCommand('TURN_OFF')">Turn OFF</button>
+            </div>
+            
+            <button class="btn btn-danger btn-full" onclick="sendCommand('RESET_TRIP')"><i class="fas fa-redo"></i> Reset Breaker</button>
+            
+            <hr>
+            <span class="metric-label">Update Threshold (Amps)</span>
+            <div class="input-group">
+                <input type="number" id="thresholdInput" step="0.1" placeholder="e.g. 5.5">
+                <button class="btn btn-primary" onclick="updateThreshold()" style="flex: 0.5;">Save</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div class="card-icon icon-light"><i class="fas fa-lightbulb"></i></div>
+                <h1 class="card-title">Smart Lighting</h1>
+            </div>
+            
+            <div class="status-container" style="margin-bottom: 15px;">
+                <span style="font-weight: 600; color: var(--text-muted); font-size: 14px;">Room Presence</span>
+                <div id="presenceBox" class="status-pill pill-offline">
+                    <i id="presenceIcon" class="fas fa-user-slash"></i> <span id="presenceValue">Waiting...</span>
+                </div>
+            </div>
+
+            <div class="status-container">
+                <div style="display: flex; flex-direction: column;">
+                    <span style="font-weight: 600; color: var(--text-muted); font-size: 14px;">LED State</span>
+                    <span id="node2Mode" style="font-size: 12px; margin-top: 4px; color: var(--primary); font-weight: 600;">MODE: --</span>
+                </div>
+                <div id="statusBox2" class="status-pill pill-offline">
+                    <i id="ledIcon" class="fas fa-circle"></i> <span id="ledValue">Waiting...</span>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-primary" onclick="setNode2Command('AUTO_MODE')"><i class="fas fa-magic"></i> Auto</button>
+                <button class="btn btn-warning" onclick="setNode2Command('TOGGLE')"><i class="fas fa-exchange-alt"></i> Toggle</button>
+            </div>
+            <div class="controls" style="margin-top: 10px;">
+                <button class="btn btn-success" onclick="setNode2Command('TURN_ON')">Force ON</button>
+                <button class="btn btn-outline" onclick="setNode2Command('TURN_OFF')">Force OFF</button>
+            </div>
+
+            <hr>
+            <div style="display: flex; justify-content: space-between;">
+                <span class="metric-label">Brightness</span>
+                <span style="font-weight: 700;"><span id="brightnessDisplay">100</span>%</span>
+            </div>
+            <input type="range" id="brightnessSlider" min="0" max="100" value="100" onchange="updateBrightness()" oninput="document.getElementById('brightnessDisplay').innerText = this.value">
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div class="card-icon icon-fan"><i class="fas fa-fan"></i></div>
+                <h1 class="card-title">Climate Control</h1>
+            </div>
+            
+            <div class="metric-container">
+                <div class="metric-box">
+                    <span class="metric-label">Ambient Temp</span>
+                    <div class="metric-value"><span id="tempValue">--</span><span class="metric-unit"> °C</span></div>
+                </div>
+                <div class="metric-box" style="text-align: right;">
+                    <span class="metric-label">Fan Speed</span>
+                    <div class="metric-value" style="color: var(--primary);"><span id="fanSpeedValue">--</span><span class="metric-unit"> %</span></div>
+                </div>
+            </div>
+            
+            <div class="status-container">
+                <span style="font-weight: 600; color: var(--text-muted); font-size: 14px;">Operating Mode</span>
+                <div id="node3ModeBox" class="status-pill pill-info">
+                    <i class="fas fa-cog"></i> <span id="node3Mode">WAITING...</span>
+                </div>
+            </div>
+            
+            <button class="btn btn-primary btn-full" onclick="setNode3Auto()"><i class="fas fa-robot"></i> Resume AUTO Mode</button>
+            
+            <hr>
+            <span class="metric-label">Manual Override (0-100%)</span>
+            <div class="input-group">
+                <input type="number" id="manualSpeedInput" min="0" max="100" placeholder="Set Speed">
+                <button class="btn btn-warning" onclick="setNode3Manual()" style="flex: 0.5;"><i class="fas fa-tachometer-alt"></i> Push</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const socket = io();
+
+        // Socket Connection Handling
+        socket.on('connect', () => {
+            const mainStatus = document.getElementById('mainStatus');
+            mainStatus.innerHTML = '<i class="fas fa-wifi"></i> Connected & Synced';
+            mainStatus.style.background = '#d1fae5';
+            mainStatus.style.color = '#065f46';
+        });
+        
+        socket.on('connect_error', () => {
+            const mainStatus = document.getElementById('mainStatus');
+            mainStatus.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Connection Error';
+            mainStatus.style.background = '#fee2e2';
+            mainStatus.style.color = '#991b1b';
+        });
+        
+        socket.on('disconnect', () => {
+            const mainStatus = document.getElementById('mainStatus');
+            mainStatus.innerHTML = '<i class="fas fa-unlink"></i> Disconnected';
+            mainStatus.style.background = '#fee2e2';
+            mainStatus.style.color = '#991b1b';
+        });
+
+        // ================= NODE 1 LOGIC (Breaker) =================
+        socket.on('update_node1', function (data) {
+            document.getElementById('currentValue').innerText = parseFloat(data.current).toFixed(2);
+            document.getElementById('thresholdValue').innerText = parseFloat(data.threshold).toFixed(2);
+
+            const statusBox = document.getElementById('statusBox1');
+            const statusText = document.getElementById('statusText1');
+            const statusIcon = document.getElementById('statusIcon1');
+
+            if (data.tripped) {
+                statusText.innerText = "TRIPPED";
+                statusIcon.className = "fas fa-bolt";
+                statusBox.className = "status-pill pill-danger";
+            } else if (data.relay === "ON") {
+                statusText.innerText = "ON";
+                statusIcon.className = "fas fa-check-circle";
+                statusBox.className = "status-pill pill-success";
+            } else {
+                statusText.innerText = "OFF";
+                statusIcon.className = "fas fa-power-off";
+                statusBox.className = "status-pill pill-offline";
+            }
+        });
+
+        function sendCommand(cmd) { socket.emit('send_command', { command: cmd }); }
+        function updateThreshold() {
+            let newThreshold = parseFloat(document.getElementById('thresholdInput').value);
+            if (!isNaN(newThreshold)) {
+                socket.emit('send_command', { threshold: newThreshold });
+                document.getElementById('thresholdInput').value = ''; // Clear input after sending
+            }
+        }
+
+        // ================= NODE 2 LOGIC (Lighting) =================
+        socket.on('update_node2', function (data) {
+            // Presence
+            const presenceBox = document.getElementById('presenceBox');
+            const presenceText = document.getElementById('presenceValue');
+            const presenceIcon = document.getElementById('presenceIcon');
+            
+            if(data.presence) {
+                presenceText.innerText = "DETECTED";
+                presenceIcon.className = "fas fa-walking";
+                presenceBox.className = "status-pill pill-success";
+            } else {
+                presenceText.innerText = "CLEAR";
+                presenceIcon.className = "fas fa-user-slash";
+                presenceBox.className = "status-pill pill-offline";
+            }
+
+            // LED Status
+            const ledBox = document.getElementById('statusBox2');
+            const ledText = document.getElementById('ledValue');
+            const ledIcon = document.getElementById('ledIcon');
+            
+            if(data.led) {
+                ledText.innerText = "ON";
+                ledIcon.className = "fas fa-lightbulb";
+                ledBox.className = "status-pill pill-warning"; // Yellow-ish for light ON
+            } else {
+                ledText.innerText = "OFF";
+                ledIcon.className = "far fa-lightbulb";
+                ledBox.className = "status-pill pill-offline";
+            }
+
+            // Mode
+            document.getElementById('node2Mode').innerText = "MODE: " + data.mode;
+            
+            // Slider (only update if user isn't actively sliding it)
+            if (document.activeElement !== document.getElementById('brightnessSlider')) {
+                document.getElementById('brightnessDisplay').innerText = data.brightness;
+                document.getElementById('brightnessSlider').value = data.brightness;
+            }
+        });
+
+        function setNode2Command(cmd) { socket.emit('send_node2_command', { command: cmd }); }
+        function updateBrightness() {
+            let val = parseInt(document.getElementById('brightnessSlider').value);
+            socket.emit('send_node2_command', { brightness: val });
+        }
+
+        // ================= NODE 3 LOGIC (Fan) =================
+        socket.on('update_node3', function (data) {
+            document.getElementById('tempValue').innerText = data.temperature;
+            document.getElementById('fanSpeedValue').innerText = data.fan_speed_percent;
+            
+            const modeText = document.getElementById('node3Mode');
+            const modeBox = document.getElementById('node3ModeBox');
+            
+            modeText.innerText = data.mode;
+            
+            if(data.mode === "MANUAL") {
+                modeBox.className = "status-pill pill-warning";
+                modeBox.innerHTML = '<i class="fas fa-hand-paper"></i> <span id="node3Mode">MANUAL OVERRIDE</span>';
+            } else {
+                modeBox.className = "status-pill pill-info";
+                modeBox.innerHTML = '<i class="fas fa-robot"></i> <span id="node3Mode">AUTO MODE</span>';
+            }
+        });
+
+        function setNode3Auto() { socket.emit('send_node3_command', { action: "SET_AUTO" }); }
+        function setNode3Manual() {
+            let speed = parseInt(document.getElementById('manualSpeedInput').value);
+            if (!isNaN(speed) && speed >= 0 && speed <= 100) {
+                socket.emit('send_node3_command', { action: "SET_MANUAL", speed: speed });
+                document.getElementById('manualSpeedInput').value = '';
+            } else {
+                alert("Please enter a valid speed between 0 and 100.");
+            }
+        }
+    </script>
+</body>
+</html>
